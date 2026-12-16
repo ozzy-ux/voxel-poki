@@ -532,8 +532,9 @@ function popTxt(t,x,y,z,col){
   document.body.appendChild(el); setTimeout(()=>el.remove(),880);
 }
 function showBig(t,sm){
-  big.textContent=t; big.style.fontSize=sm?'min(11vw,62px)':'';
-  big.style.animation='none'; void big.offsetWidth; big.style.animation='bigpop .95s ease-out forwards';
+  big.classList.toggle('event',!!sm);
+  big.textContent=t; big.style.fontSize='';
+  big.style.animation='none'; void big.offsetWidth; big.style.animation=(sm?'bigevent .85s':'bigpop .95s')+' ease-out forwards';
 }
 function addBeam(x0,y0,z0,x1,y1,z1){
   if(beams.length>=MAX_BEAMS)return;

@@ -460,7 +460,7 @@ function reset(f,x,z){
   f.anim.walkPhase=0;
   f.root.visible=true;f.root.rotation.set(0,0,0);f.cr.forEach(m=>m.visible=false);setExpr(f,f.idle,false);
 }
-function showBig(t,sm){big.textContent=t;big.style.fontSize=sm?'min(12vw,66px)':'';big.style.animation='none';void big.offsetWidth;big.style.animation='bigpop 1s ease-out forwards';}
+function showBig(t,sm){big.classList.toggle('event',!!sm);big.textContent=t;big.style.fontSize='';big.style.animation='none';void big.offsetWidth;big.style.animation=(sm?'bigevent .85s':'bigpop 1s')+' ease-out forwards';}
 function clear(){shots=[];cakes=[];bits=[];decals=[];}
 function newRound(menu){
   clear();tl=ROUND;wave=0;

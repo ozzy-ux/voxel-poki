@@ -252,8 +252,9 @@ function popTxt(t,x,y,z,col){
   document.body.appendChild(el); setTimeout(()=>el.remove(),880);
 }
 function showBig(t,sm){
-  big.textContent=t; big.style.fontSize=sm?'min(11vw,62px)':'';
-  big.style.animation='none'; void big.offsetWidth; big.style.animation='bigpop .95s ease-out forwards';
+  big.classList.toggle('event',!!sm);
+  big.textContent=t; big.style.fontSize='';
+  big.style.animation='none'; void big.offsetWidth; big.style.animation=(sm?'bigevent .85s':'bigpop .95s')+' ease-out forwards';
 }
 
 /* ---------- Fighters (Living -> Translucent Playful Ghosts when caught!) ---------- */

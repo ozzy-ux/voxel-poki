@@ -402,9 +402,10 @@ class IceSumoGame{
     d.style.cssText=`left:${px}px;top:${py}px;--r:${(Math.random()*30-15)|0}deg;color:${col||cols[(Math.random()*cols.length)|0]}`;
     document.body.appendChild(d);setTimeout(()=>d.remove(),880);
   }
-  banner(txt,dur=0.9){
+  banner(txt,dur=0.9,ev=false){
+    bigEl.classList.toggle('event',!!ev);
     bigEl.textContent=txt;bigEl.style.animation='none';void bigEl.offsetWidth;
-    bigEl.style.animation=`bigpop ${dur}s forwards`;
+    bigEl.style.animation=`${ev?'bigevent':'bigpop'} ${dur}s forwards`;
   }
   setIce(){
     this.iceR=this.ER;const occ=this.floeOcc;occ.fill(0);const stride=FLOE_GRID*FLOE_GRID;
@@ -1020,7 +1021,7 @@ class IceSumoGame{
       if(playing){
         this.rtime+=dt;
         if(this.rtime>7){
-          if(!this.cracked){this.cracked=true;this.banner('CRACK!',0.9);sfx.crack();vib(45);this.shake=10;}
+          if(!this.cracked){this.cracked=true;this.banner('CRACK!',0.85,true);sfx.crack();vib(45);this.shake=10;}
           this.ER=Math.max(22,BASE_R-(this.rtime-7)*1.65);
         }
         if(this.pickupActive){

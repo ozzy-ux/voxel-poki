@@ -699,7 +699,7 @@ function resetMatch(){
   mode='count';ct=3;shown=0;
 }
 
-function showBig(t){big.textContent=t;big.style.animation='none';void big.offsetWidth;big.style.animation='bigpop 1s ease-out forwards';}
+function showBig(t,ev){big.classList.toggle('event',!!ev);big.textContent=t;big.style.fontSize='';big.style.animation='none';void big.offsetWidth;big.style.animation=(ev?'bigevent .85s':'bigpop 1s')+' ease-out forwards';}
 
 /* ---------- AI (4-Goal Defense + Angle-Behind-Ball Striking) ---------- */
 function think(f){
@@ -823,7 +823,7 @@ function handleConcededGoal(victimIdx,ballIdx){
     elimOrder.push(victim.hubId);
     SFX.elim();
     burst(victim.x,victim.z,65,victim.col);
-    showBig(victim.name+' OUT!');
+    showBig(victim.name+' OUT!',true);
     shake=Math.max(shake,2.8);
     syncGoalOrbs();
   }
@@ -1176,7 +1176,7 @@ function tick(ms){
     if(targetBalls>announcedBalls){
       announcedBalls=targetBalls;
       SFX.multiball();
-      showBig(targetBalls===MAX_BALLS?'4 BALLS!':targetBalls+' BALLS!');
+      showBig(targetBalls===MAX_BALLS?'4 BALLS!':targetBalls+' BALLS!',true);
     }
     if(finishDelay<0&&balls.length+pendingDrops.length<targetBalls){
       queueBallDrop(.75);
@@ -1203,7 +1203,7 @@ function tick(ms){
       const alive=fighters.filter(f=>f.alive);
       const sorted=alive.slice().sort((a,b)=>b.lives-a.lives||b.goals-a.goals);
       if(sorted.length>=2&&sorted[0].lives===sorted[1].lives&&sorted[0].goals===sorted[1].goals){
-        ot=true;showBig('SUDDEN DEATH!');SFX.multiball();
+        ot=true;showBig('SUDDEN DEATH!',true);SFX.multiball();
       }else{
         finishMatch();
       }
