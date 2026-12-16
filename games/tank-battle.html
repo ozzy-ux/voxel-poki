@@ -186,11 +186,11 @@ const M4=new THREE.Matrix4(),M4B=new THREE.Matrix4(),COL=new THREE.Color(),EUL=n
 const barsInst=new THREE.InstancedMesh(bx,new THREE.MeshLambertMaterial({color:0x1B1E19}),72);barsInst.frustumCulled=false;scene.add(barsInst);
 const shGeo=new THREE.CircleGeometry(1.8,10);shGeo.rotateX(-Math.PI/2);
 const shInst=new THREE.InstancedMesh(shGeo,new THREE.MeshBasicMaterial({color:0x3F341D,transparent:true,opacity:.38,depthWrite:false}),4);shInst.frustumCulled=false;scene.add(shInst);
-const MAX_GUIDE=24,guideBgMat=new THREE.MeshBasicMaterial({color:0x161A12,transparent:true,opacity:.9,depthWrite:false});
+const MAX_GUIDE=48,guideBgMat=new THREE.MeshBasicMaterial({color:0x161A12,transparent:true,opacity:.45,depthWrite:false});
 const guideBgInst=new THREE.InstancedMesh(bx,guideBgMat,MAX_GUIDE);guideBgInst.frustumCulled=false;guideBgInst.visible=false;guideBgInst.renderOrder=1;scene.add(guideBgInst);
-const guideMat=new THREE.MeshBasicMaterial({color:0xFFFFFF,transparent:true,opacity:.94,depthWrite:false});
+const guideMat=new THREE.MeshBasicMaterial({color:0xFFFFFF,transparent:true,opacity:.92,depthWrite:false});
 const guideInst=new THREE.InstancedMesh(bx,guideMat,MAX_GUIDE);
-for(let i=0;i<MAX_GUIDE;i++)guideInst.setColorAt(i,COL.setHex(0xFF331F));if(guideInst.instanceColor)guideInst.instanceColor.needsUpdate=true;
+for(let i=0;i<MAX_GUIDE;i++)guideInst.setColorAt(i,COL.setHex(0xFF472B));if(guideInst.instanceColor)guideInst.instanceColor.needsUpdate=true;
 guideInst.frustumCulled=false;guideInst.visible=false;guideInst.renderOrder=2;scene.add(guideInst);
 const MAX_SHOTS=64,shotGeo=mergedBoxes([[.24,.24,.34,0,0,.86,0xFFF5C0],[.44,.44,.44,0,0,.52,0xFF4D24],[.54,.54,.16,0,0,.24,0x222624],[.5,.5,.54,0,0,-.08,0xFFC83D],[.54,.54,.14,0,0,-.4,0x222624],[.92,.12,.32,0,0,-.46,0xD62828],[.12,.92,.32,0,0,-.46,0xD62828],[.34,.34,.58,0,0,-.74,0xFFE97D],[.2,.2,.64,0,0,-1.16,0xFF7B29]]);
 const shotsInst=new THREE.InstancedMesh(shotGeo,VM,MAX_SHOTS);shotsInst.frustumCulled=false;shotsInst.visible=false;scene.add(shotsInst);
@@ -529,24 +529,80 @@ function pose(f,idx,dt,t){const c=f.c,g=f.g,tgt=f.tgt;
   const[px,py]=scr(f.x,5.6,f.z);f.tag.style.transform='translate('+px+'px,'+py+'px) translate(-50%,-100%)';f.tag.style.display=f.alive?'':'none';
   if(f.zz){const on=f.mounted&&f.alive&&f.expr==='sleepy',ph=(t*.6+f.ph)%1;f.zz.visible=on;if(on){f.zz.position.set(4+ph*3,9+ph*7,0);f.zz.scale.setScalar(.4+ph*.5);}}}
 
-function guideBlocked(x,z){if(Math.abs(x)>=ARX-.45||Math.abs(z)>=ARZ-.45)return true;for(const o of OB)if(Math.abs(x-o.x)<o.w*.5+.35&&Math.abs(z-o.z)<o.d*.5+.35)return true;return false;}
+const GUIDE_TIP_COL=new THREE.Color();
+function traceGuide(ox,oz,ux,uz,maxDist,skipTank){
+  let best=maxDist,hitWall=false,hitTank=false,nx=0,nz=0;
+  const bxLim=ARX-SHOT_R,bzLim=ARZ-SHOT_R;
+  if(Math.abs(ux)>1e-5){const tx=((ux>0?bxLim:-bxLim)-ox)/ux;if(tx>=0&&tx<best){best=tx;hitWall=true;hitTank=false;nx=ux>0?-1:1;nz=0;}}
+  if(Math.abs(uz)>1e-5){const tz=((uz>0?bzLim:-bzLim)-oz)/uz;if(tz>=0&&tz<best){best=tz;hitWall=true;hitTank=false;nx=0;nz=uz>0?-1:1;}}
+  for(const o of OB){
+    const hx=o.w*.5+SHOT_R,hz=o.d*.5+SHOT_R,minX=o.x-hx,maxX=o.x+hx,minZ=o.z-hz,maxZ=o.z+hz;
+    let tmin=-1e9,tmax=best,hnx=0,hnz=0;
+    if(Math.abs(ux)<1e-6){if(ox<minX||ox>maxX)continue;}
+    else{let t1=(minX-ox)/ux,t2=(maxX-ox)/ux,s=-1;if(t1>t2){const tmp=t1;t1=t2;t2=tmp;s=1;}if(t1>tmin){tmin=t1;hnx=s;hnz=0;}if(t2<tmax)tmax=t2;if(tmin>tmax)continue;}
+    if(Math.abs(uz)<1e-6){if(oz<minZ||oz>maxZ)continue;}
+    else{let t1=(minZ-oz)/uz,t2=(maxZ-oz)/uz,s=-1;if(t1>t2){const tmp=t1;t1=t2;t2=tmp;s=1;}if(t1>tmin){tmin=t1;hnx=0;hnz=s;}if(t2<tmax)tmax=t2;if(tmin>tmax)continue;}
+    if(tmin>=0&&tmin<best){best=tmin;hitWall=true;hitTank=false;nx=hnx;nz=hnz;}
+  }
+  for(const e of fighters){
+    if(e===skipTank||!e.alive)continue;
+    const dx=e.x-ox,dz=e.z-oz,proj=dx*ux+dz*uz;
+    if(proj<0||proj>best)continue;
+    const d2=dx*dx+dz*dz-proj*proj,r=HR*.88;
+    if(d2<r*r){const tHit=Math.max(0,proj-Math.sqrt(r*r-d2));if(tHit<best){best=tHit;hitWall=false;hitTank=true;nx=0;nz=0;}}
+  }
+  return {dist:best,hx:ox+ux*best,hz:oz+uz*best,nx,nz,hitWall,hitTank};
+}
+function pushGuidePip(cnt,x,y,z,quat,w,h,len,col){
+  if(cnt>=MAX_GUIDE)return cnt;
+  POS.set(x,y-.03,z);SCL.set(w+.09,h*.65,len+.10);M4.compose(POS,quat,SCL);guideBgInst.setMatrixAt(cnt,M4);
+  POS.set(x,y,z);SCL.set(w,h,len);M4.compose(POS,quat,SCL);guideInst.setMatrixAt(cnt,M4);guideInst.setColorAt(cnt,col);
+  return cnt+1;
+}
 function updGuide(){if(mode!=='play'&&mode!=='count'){guideInst.visible=false;guideBgInst.visible=false;return;}
   let cnt=0;
+  const stepDist=1.7,flow=(clock*8.0)%stepDist,maxRange=25.5;
   for(let hi=0;hi<humanCount;hi++){const p=fighters[hi];if(!p||!p.alive)continue;
-    const ux=Math.sin(p.h),uz=Math.cos(p.h),colHex=humanCount===2&&hi===0?0x2589FF:0xFF331F;
-    COL.setHex(colHex);EUL.set(0,p.h,0);QUAT.setFromEuler(EUL);
-    let maxD=26.5,hit=false;
-    for(let d=4.6;d<=26.5;d+=.75){if(guideBlocked(p.x+ux*d,p.z+uz*d)){maxD=d;hit=true;break;}}
-    for(let i=0;i<11&&cnt<MAX_GUIDE-1;i++){const d=5.3+i*2.05;if(d>maxD-.85)break;
-      const x=p.x+ux*d,z=p.z+uz*d;
-      POS.set(x,1.94,z);SCL.set(.74,.12,1.48);M4.compose(POS,QUAT,SCL);guideBgInst.setMatrixAt(cnt,M4);
-      POS.set(x,2.02,z);SCL.set(.40,.18,1.20);M4.compose(POS,QUAT,SCL);guideInst.setMatrixAt(cnt,M4);guideInst.setColorAt(cnt,COL);cnt++;}
-    if(hit&&cnt<MAX_GUIDE){const dm=Math.max(4.6,maxD-.25),x=p.x+ux*dm,z=p.z+uz*dm;
-      POS.set(x,1.94,z);SCL.set(1.06,.12,1.06);M4.compose(POS,QUAT,SCL);guideBgInst.setMatrixAt(cnt,M4);
-      POS.set(x,2.02,z);SCL.set(.68,.20,.68);M4.compose(POS,QUAT,SCL);guideInst.setMatrixAt(cnt,M4);guideInst.setColorAt(cnt,COL);cnt++;}}
+    const ux=Math.sin(p.h),uz=Math.cos(p.h),isBlue=humanCount===2&&hi===0,hasAmmo=p.ammo>0;
+    const baseHex=hasAmmo?(isBlue?0x2589FF:0xFF4526):(isBlue?0x7FA8D6:0xC98E6B);
+    const tipHex=hasAmmo?(isBlue?0x7DD3FC:0xFF9F43):(isBlue?0x9EC5EB:0xE0B08E);
+    const wMul=hasAmmo?1:.76,rayOrigin=2.4,dStart=4.65-p.rc*.5;
+    const ray=traceGuide(p.x+ux*rayOrigin,p.z+uz*rayOrigin,ux,uz,maxRange-rayOrigin,p);
+    const hitDist=rayOrigin+ray.dist,endD=ray.hitWall||ray.hitTank?Math.min(maxRange,hitDist-.42):maxRange;
+    EUL.set(0,p.h,0);QUAT.setFromEuler(EUL);
+    const span=Math.max(1,endD-dStart);
+    for(let d=dStart+flow;d<=endD&&cnt<MAX_GUIDE-6;d+=stepDist){
+      const t=cl((d-dStart)/span,0,1);
+      const fadeIn=cl((d-dStart)/.85,0,1),fadeOut=ray.hitWall||ray.hitTank?cl((endD-d)/.55,.35,1):cl((endD-d)/4.5,0,1);
+      const taper=(1-.42*t)*Math.min(fadeIn,fadeOut);
+      if(taper<.14)continue;
+      COL.setHex(tipHex).lerp(GUIDE_TIP_COL.setHex(baseHex),cl(t*1.4,0,1));
+      cnt=pushGuidePip(cnt,p.x+ux*d,1.98,p.z+uz*d,QUAT,.16*wMul*(.65+.35*taper),.09,.76*taper,COL);
+    }
+    if((ray.hitWall||ray.hitTank)&&hitDist>=2.5&&cnt<MAX_GUIDE-2){
+      const pulse=1+.14*Math.sin(clock*12),retCol=ray.hitTank?0xFFF3B0:baseHex;
+      const rSize=(ray.hitTank?.96:.78)*pulse*wMul;
+      COL.setHex(retCol);
+      for(const ang of[p.h+Math.PI*.25,p.h-Math.PI*.25]){
+        EUL.set(0,ang,0);QUAT.setFromEuler(EUL);
+        cnt=pushGuidePip(cnt,ray.hx,1.99,ray.hz,QUAT,.16*wMul,.10,rSize,COL);
+      }
+      if(ray.hitWall&&cnt<MAX_GUIDE-3){
+        const rx=ray.nx!==0?-ux:ux,rz=ray.nz!==0?-uz:uz;
+        const bounce=traceGuide(ray.hx+ray.nx*.08,ray.hz+ray.nz*.08,rx,rz,6.8,p);
+        const bEnd=Math.min(6.8,bounce.dist-.25),bFlow=(clock*7.2)%1.35;
+        EUL.set(0,Math.atan2(rx,rz),0);QUAT.setFromEuler(EUL);
+        COL.setHex(tipHex);
+        for(let bd=.75+bFlow;bd<=bEnd&&cnt<MAX_GUIDE;bd+=1.35){
+          const bt=cl(bd/6.8,0,1),sc=(1-.55*bt)*.8;
+          cnt=pushGuidePip(cnt,ray.hx+rx*bd,1.98,ray.hz+rz*bd,QUAT,.13*sc*wMul,.08,.54*sc,COL);
+        }
+      }
+    }
+  }
   guideBgInst.visible=cnt>0;guideInst.visible=cnt>0;
   if(cnt>0){guideBgInst.count=cnt;guideInst.count=cnt;guideBgInst.instanceMatrix.needsUpdate=true;guideInst.instanceMatrix.needsUpdate=true;if(guideInst.instanceColor)guideInst.instanceColor.needsUpdate=true;}
-  guideMat.opacity=.88+.1*Math.sin(clock*8);}
+  guideMat.opacity=.9+.08*Math.sin(clock*8);}
 
 function showPanel(h,p,btn){panel.innerHTML='<h1>'+h+'</h1><p>'+p+'</p><div class="who">'+fighters.map(f=>'<span class="chip'+(f.k?'':' me')+'"><i class="dot" style="background:'+f.hex+'"></i>'+f.name+(f.k?'':' (you)')+'</span>').join('')+'</div><div class="row"><button id="play">'+btn+'</button><button id="shuf" class="ghost">Shuffle fighters</button></div>';
   panel.hidden=false;$('play').onclick=start;$('shuf').onclick=()=>{pick4();intro();};}
