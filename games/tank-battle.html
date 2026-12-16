@@ -15,27 +15,12 @@
 .tag .am{width:6px;height:3px;border-radius:1px;background:rgba(255,255,255,.28)}
 .tag .am.on{background:#FFD23F}
 .row .ghost{background:#fff}
-#fire{position:fixed;right:calc(env(safe-area-inset-right,0px) + 26px);bottom:calc(env(safe-area-inset-bottom,0px) + 20px);width:118px;height:118px;border-radius:50%;border:0;padding:0;background:#FF6B3D;box-shadow:0 7px 0 #C4431F,0 12px 22px rgba(35,48,26,.3);color:#fff;font:700 22px Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;-webkit-tap-highlight-color:transparent;transition:transform .06s,box-shadow .06s,background .1s;z-index:20}
-#fire.dn{transform:translateY(6px);box-shadow:0 1px 0 #C4431F,0 4px 10px rgba(35,48,26,.3)}
-#fire.drv{background:#3AB86B;box-shadow:0 7px 0 #217A44,0 12px 22px rgba(35,48,26,.3)}
-#fire.drv.dn{box-shadow:0 1px 0 #217A44,0 4px 10px rgba(35,48,26,.3)}
-#fire.empty{background:#8A9284;box-shadow:0 7px 0 #5C6358,0 12px 22px rgba(35,48,26,.3)}
-#fire.empty.dn{box-shadow:0 1px 0 #5C6358,0 4px 10px rgba(35,48,26,.3)}
-#fire small{font-size:30px;line-height:1;margin-top:-1px}#fire[hidden]{display:none}
-#fire2{position:fixed;left:calc(env(safe-area-inset-left,0px) + 26px);bottom:calc(env(safe-area-inset-bottom,0px) + 20px);width:118px;height:118px;border-radius:50%;border:0;padding:0;background:#2563EB;box-shadow:0 7px 0 #1D4ED8,0 12px 22px rgba(35,48,26,.3);color:#fff;font:700 22px Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;-webkit-tap-highlight-color:transparent;transition:transform .06s,box-shadow .06s,background .1s;z-index:20}
-#fire2.dn{transform:translateY(6px);box-shadow:0 1px 0 #1D4ED8,0 4px 10px rgba(35,48,26,.3)}
-#fire2.drv{background:#3AB86B;box-shadow:0 7px 0 #217A44,0 12px 22px rgba(35,48,26,.3)}
-#fire2.drv.dn{box-shadow:0 1px 0 #217A44,0 4px 10px rgba(35,48,26,.3)}
-#fire2.empty{background:#8A9284;box-shadow:0 7px 0 #5C6358,0 12px 22px rgba(35,48,26,.3)}
-#fire2.empty.dn{box-shadow:0 1px 0 #5C6358,0 4px 10px rgba(35,48,26,.3)}
-#fire2 small{font-size:30px;line-height:1;margin-top:-1px}#fire2[hidden]{display:none}
-@media (max-height:520px){#panel{width:min(82vw,420px)}#fire,#fire2{width:96px;height:96px;font-size:18px}#fire small,#fire2 small{font-size:24px}}
+@media (max-height:520px){#panel{width:min(82vw,420px)}}
 </style><script src="../bridge.js"></script></head><body>
 <div id="stage"></div><div id="tags"></div><div id="hud"></div><div id="timer" hidden></div><div id="big"></div>
 <div id="panel"></div>
-<div id="go" hidden><i id="knob"></i></div>
-<button id="fire2" type="button" hidden aria-label="P1 Fire"><span id="fl2">P1 FIRE</span><small id="fa2">&#x21BA;</small></button>
-<button id="fire" type="button" hidden aria-label="Fire"><span id="fl">FIRE</span><small id="fa">&#x21BA;</small></button>
+<button id="fire2" class="touch-btn touch-btn--left touch-btn--p1" type="button" hidden aria-label="P1 Fire"><span class="tbadge">P1</span><span id="fl2">FIRE</span><small id="fa2">&#x21BA;</small></button>
+<button id="fire" class="touch-btn touch-btn--right touch-btn--p1" type="button" hidden aria-label="Fire"><span class="tbadge" id="tb1" hidden>P2</span><span id="fl">FIRE</span><small id="fa">&#x21BA;</small></button>
 <button id="fs" type="button" aria-label="Fullscreen" hidden>&#x26F6;</button>
 <button id="mu" type="button" aria-label="Sound">&#x1F50A;</button>
 <div id="rot"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="6" width="26" height="52" rx="5"/><path d="M29 51h6"/></svg><b>Rotate your phone</b><span>Turn your phone sideways to play in landscape mode</span></div>
@@ -128,10 +113,10 @@ function setExpr(a,e){
 const SCA=.46,ARX=44,ARZ=26,ROUND=100,SPINW=1.9,TSP=17,HOLD=.2,CD=.22,MAX_AMMO=3,RELOAD_T=1.45,SSP=80,TR=2.0,HR=2.0,TK=.45,R=Math.random;
 const roundLen=()=>window.PartyBridge&&PartyBridge.inHub?60:ROUND;
 const POPS=['BOOM!','CLANG!','KA-POW!','WHAM!','BLAM!','THWACK!','KABOOM!'];
-let fighters=[],mode='menu',mt=0,clock=0,ct=3,shown=0,last=0,D=86,ts=1,shake=0,tl=ROUND,endT=-1,shots=[],bits=[],decals=[],lastWs=[],elimOrder=[],humanCount=1,hubCfg=null,ctrl=null,hasTouch=false;
+let fighters=[],mode='menu',mt=0,clock=0,ct=3,shown=0,last=0,D=86,ts=1,shake=0,tl=ROUND,endT=-1,shots=[],bits=[],decals=[],lastWs=[],elimOrder=[],humanCount=1,hubCfg=null,ctrl=null,hasTouch=false,hubPaused=false;
 const HUB_IDS=['p1','p2','bot1','bot2'];
 const wr=a=>Math.atan2(Math.sin(a),Math.cos(a)),$=id=>document.getElementById(id),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-const stage=$('stage'),hud=$('hud'),tags=$('tags'),big=$('big'),panel=$('panel'),timer=$('timer'),fb=$('fire'),fl=$('fl'),fa=$('fa'),fb2=$('fire2'),fl2=$('fl2'),fa2=$('fa2');
+const stage=$('stage'),hud=$('hud'),tags=$('tags'),big=$('big'),panel=$('panel'),timer=$('timer'),fb=$('fire'),fl=$('fl'),fa=$('fa'),fb2=$('fire2'),fl2=$('fl2'),fa2=$('fa2'),tb1=$('tb1');
 const isSoftwareGl=VS.detectSoftwareGl(false);
 let loop;
 const renderer=VS.createRenderer(THREE,{stage,isSoftwareGl,getScene:()=>scene,onContextLost:()=>loop&&loop.pause(),onContextRestored:()=>{last=performance.now();loop&&loop.resume();},onDispose:()=>{ctrl&&ctrl.destroy&&ctrl.destroy();removeEventListener('resize',layout);}});
@@ -267,15 +252,18 @@ let fbS='',fbS2='';
 function showTouchButtons(){return hasTouch||window.matchMedia('(pointer: coarse)').matches;}
 function updHud(){fighters.forEach(f=>{f.pp.forEach((e,j)=>e.classList.toggle('on',j<f.hp));f.ap.forEach((e,j)=>e.classList.toggle('on',j<f.ammo));f.tap.forEach((e,j)=>e.classList.toggle('on',j<f.ammo));if(f.ag)f.ag.classList.toggle('rel',f.ammo<MAX_AMMO);f.pe.classList.toggle('out',!f.alive);f.kb.textContent='\u2605'+f.kills;});
   const on=mode==='count'||mode==='play'||mode==='over';timer.hidden=!on;if(on){const t=Math.max(0,Math.ceil(tl));timer.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');timer.classList.toggle('low',tl<=10&&mode==='play');}
-  const showBtn=showTouchButtons()&&mode!=='menu';
+  const showBtn=showTouchButtons()&&!hubPaused&&(mode==='count'||mode==='play');
   const pR=humanCount===2?fighters[1]:fighters[0];
   fb.hidden=!showBtn;
+  fb.classList.toggle('touch-btn--p1',humanCount!==2);
+  fb.classList.toggle('touch-btn--p2',humanCount===2);
+  if(tb1)tb1.hidden=humanCount<2;
   if(!pR){fb2.hidden=true;return;}
   const s=(pR.moving?'D':pR.ammo<=0?'E':'F')+(pR.dir>0?'a':'b')+humanCount+pR.ammo;
-  if(s!==fbS){fbS=s;fl.textContent=humanCount===2?(pR.moving?'P2 GO':pR.ammo<=0?'RELOAD':'P2 '+pR.ammo):pR.moving?'DRIVE':(pR.ammo<=0?'RELOAD':'FIRE '+pR.ammo);fa.textContent=pR.dir>0?'\u21BA':'\u21BB';fb.classList.toggle('drv',pR.moving);fb.classList.toggle('empty',!pR.moving&&pR.ammo<=0);}
+  if(s!==fbS){fbS=s;fl.textContent=pR.moving?'GO!':(pR.ammo<=0?'RELOAD':'FIRE '+pR.ammo);fa.textContent=pR.dir>0?'\u21BA':'\u21BB';fb.classList.toggle('drv',pR.moving);fb.classList.toggle('empty',!pR.moving&&pR.ammo<=0);}
   fb2.hidden=!showBtn||humanCount<2;
   if(humanCount===2&&fighters[0]){const pL=fighters[0],s2=(pL.moving?'D':pL.ammo<=0?'E':'F')+(pL.dir>0?'a':'b')+pL.ammo;
-    if(s2!==fbS2){fbS2=s2;fl2.textContent=pL.moving?'P1 GO':(pL.ammo<=0?'RELOAD':'P1 '+pL.ammo);fa2.textContent=pL.dir>0?'\u21BA':'\u21BB';fb2.classList.toggle('drv',pL.moving);fb2.classList.toggle('empty',!pL.moving&&pL.ammo<=0);}}}
+    if(s2!==fbS2){fbS2=s2;fl2.textContent=pL.moving?'GO!':(pL.ammo<=0?'RELOAD':'FIRE '+pL.ammo);fa2.textContent=pL.dir>0?'\u21BA':'\u21BB';fb2.classList.toggle('drv',pL.moving);fb2.classList.toggle('empty',!pL.moving&&pL.ammo<=0);}}}
 
 function tryFire(f){if(!f||!f.alive||mode!=='play')return;if(f.ammo>0){if(f.ai&&f.cd>0)return;fire(f);}else if(!f.ai)SFX.empty();}
 function press(f){if(!f||f.btn||!f.alive||mode!=='play')return;f.btn=true;f.holdT=0;tryFire(f);}
@@ -637,7 +625,12 @@ addEventListener('keyup',e=>{
 addEventListener('resize',layout);
 VS.bindFullscreen($('fs'));
 layout();
-if(window.PartyBridge){PartyBridge.onMute(m=>audio.setMuted(m));PartyBridge.onDeclareWinner(declareWinnerNow);}
+if(window.PartyBridge){
+  PartyBridge.onMute(m=>audio.setMuted(m));
+  PartyBridge.onDeclareWinner(declareWinnerNow);
+  PartyBridge.onPause(()=>{hubPaused=true;fp=null;fp2=null;cvPointers.clear();fb.classList.remove('dn');fb2.classList.remove('dn');fighters.forEach(f=>release(f));updHud();});
+  PartyBridge.onResume(()=>{hubPaused=false;updHud();});
+}
 if(window.PartyBridge&&PartyBridge.inHub){
   panel.hidden=true;
   PartyBridge.onInit(cfg=>{humanCount=cfg.humanCount||1;audio.setMuted(Boolean(cfg.muted));pick4(cfg);start();});

@@ -537,26 +537,111 @@
 
     var goEl = document.getElementById('go');
     var knobEl = document.getElementById('knob');
+    var hasSticksDOM = Boolean(goEl && knobEl) && options.sticks !== false;
+    var go2El = null;
+    var knob2El = null;
+
+    if (hasSticksDOM) {
+      go2El = document.getElementById('go2');
+      knob2El = document.getElementById('knob2');
+      if (!go2El) {
+        go2El = document.createElement('div');
+        go2El.id = 'go2';
+        go2El.hidden = true;
+        knob2El = document.createElement('i');
+        knob2El.id = 'knob2';
+        go2El.appendChild(knob2El);
+        if (goEl.parentNode) {
+          goEl.parentNode.insertBefore(go2El, goEl.nextSibling);
+        }
+      } else if (!knob2El) {
+        knob2El = document.createElement('i');
+        knob2El.id = 'knob2';
+        go2El.appendChild(knob2El);
+      }
+      goEl.setAttribute('aria-label', 'Player 1 Joystick');
+      go2El.setAttribute('aria-label', 'Player 2 Joystick');
+    }
+
+    var isTouchEnv = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    var lastVis0 = null;
+    var lastVis1 = null;
+    var lastHumans = null;
 
     function getHumanCount() {
       return initCfg && initCfg.humanCount === 2 ? 2 : 1;
     }
 
+    function syncStickVisibility() {
+      if (!hasSticksDOM) return;
+      var humans = getHumanCount();
+      var showAny = Boolean(isTouchEnv && pauseCount === 0 && !disposed && canControl());
+      var vis0 = showAny;
+      var vis1 = showAny && humans === 2;
+
+      if (vis0 !== lastVis0) {
+        lastVis0 = vis0;
+        goEl.hidden = !vis0;
+        if (!vis0 && sticks[0].active) {
+          sticks[0].pointerId = null;
+          sticks[0].active = false;
+          sticks[0].dx = 0;
+          sticks[0].dy = 0;
+          updateStickVisual(0);
+        }
+      }
+      if (go2El && vis1 !== lastVis1) {
+        lastVis1 = vis1;
+        go2El.hidden = !vis1;
+        if (!vis1 && sticks[1].active) {
+          sticks[1].pointerId = null;
+          sticks[1].active = false;
+          sticks[1].dx = 0;
+          sticks[1].dy = 0;
+          updateStickVisual(1);
+        }
+      }
+      if (humans !== lastHumans) {
+        lastHumans = humans;
+        goEl.setAttribute('data-player', humans === 2 ? 'P1' : '');
+        if (go2El) go2El.setAttribute('data-player', humans === 2 ? 'P2' : '');
+      }
+    }
+
     function updateStickVisual(idx) {
-      if (idx !== 0 || !goEl || !knobEl) return;
-      var s = sticks[0];
+      if (!hasSticksDOM) return;
+      var el = idx === 1 ? go2El : goEl;
+      var kb = idx === 1 ? knob2El : knobEl;
+      var s = sticks[idx];
+      if (!el || !kb || !s) return;
       if (!s.active) {
-        goEl.classList.remove('on');
-        goEl.classList.add('off');
-        knobEl.style.transform = 'translate3d(0px, 0px, 0)';
+        el.classList.remove('on');
+        kb.style.transform = 'translate3d(0px, 0px, 0)';
         return;
       }
-      goEl.hidden = false;
-      goEl.classList.remove('off');
-      goEl.classList.add('on');
-      var px = Math.max(-1, Math.min(1, s.dx)) * (radius * 0.65);
-      var py = Math.max(-1, Math.min(1, s.dy)) * (radius * 0.65);
-      knobEl.style.transform = 'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,0)';
+      el.hidden = false;
+      el.classList.add('on');
+      var maxMove = Math.max(20, radius * 0.54);
+      var px = Math.max(-1, Math.min(1, s.dx)) * maxMove;
+      var py = Math.max(-1, Math.min(1, s.dy)) * maxMove;
+      kb.style.transform = 'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,0)';
+    }
+
+    function clearInputs() {
+      for (var code in keysDown) {
+        keysDown[code] = false;
+      }
+      sticks[0].pointerId = null;
+      sticks[0].active = false;
+      sticks[0].dx = 0;
+      sticks[0].dy = 0;
+      sticks[1].pointerId = null;
+      sticks[1].active = false;
+      sticks[1].dx = 0;
+      sticks[1].dy = 0;
+      updateStickVisual(0);
+      updateStickVisual(1);
+      syncStickVisibility();
     }
 
     function onKeyDown(e) {
@@ -586,63 +671,92 @@
       keysDown[e.code] = false;
     }
 
-    function onBlur() {
-      for (var code in keysDown) {
-        keysDown[code] = false;
+    function computeOffset(s, clientX, clientY) {
+      var rx = clientX - s.startX;
+      var ry = clientY - s.startY;
+      var dist = Math.hypot(rx, ry);
+      if (dist > 0.001) {
+        var clamped = Math.min(dist, radius) / radius;
+        s.dx = (rx / dist) * clamped;
+        s.dy = (ry / dist) * clamped;
+      } else {
+        s.dx = 0;
+        s.dy = 0;
       }
-      sticks[0].pointerId = null;
-      sticks[0].active = false;
-      sticks[0].dx = 0;
-      sticks[0].dy = 0;
-      sticks[1].pointerId = null;
-      sticks[1].active = false;
-      sticks[1].dx = 0;
-      sticks[1].dy = 0;
-      updateStickVisual(0);
     }
 
-    function onPointerDown(e) {
+    function startStickPointer(e, forcedIdx, captureTarget) {
       if (onWakeAudio) onWakeAudio();
+      if (e.pointerType === 'touch') {
+        isTouchEnv = true;
+      }
       try {
         window.focus();
       } catch (err) {
         // Ignore
       }
+      syncStickVisibility();
       if (!canControl()) return;
       if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
 
       var humans = getHumanCount();
-      var idx = humans === 2 && e.clientX >= window.innerWidth * 0.5 ? 1 : 0;
+      var idx =
+        typeof forcedIdx === 'number'
+          ? humans === 2
+            ? forcedIdx
+            : 0
+          : humans === 2 && e.clientX >= window.innerWidth * 0.5
+          ? 1
+          : 0;
       if (sticks[idx].pointerId !== null) return;
 
-      sticks[idx].pointerId = e.pointerId;
-      sticks[idx].startX = e.clientX;
-      sticks[idx].startY = e.clientY;
-      sticks[idx].dx = 0;
-      sticks[idx].dy = 0;
-      sticks[idx].active = true;
+      var s = sticks[idx];
+      s.pointerId = e.pointerId;
+      s.active = true;
 
-      if (idx === 0 && goEl && e.pointerType === 'touch') {
-        goEl.hidden = false;
+      if (typeof forcedIdx === 'number' && captureTarget) {
+        var rect = captureTarget.getBoundingClientRect();
+        s.startX = rect.left + rect.width * 0.5;
+        s.startY = rect.top + rect.height * 0.5;
+        computeOffset(s, e.clientX, e.clientY);
+      } else {
+        s.startX = e.clientX;
+        s.startY = e.clientY;
+        s.dx = 0;
+        s.dy = 0;
+      }
+
+      if (captureTarget && typeof captureTarget.setPointerCapture === 'function') {
+        try {
+          captureTarget.setPointerCapture(e.pointerId);
+        } catch (err) {
+          // Ignore pointer capture errors
+        }
       }
       updateStickVisual(idx);
+    }
+
+    function onCanvasPointerDown(e) {
+      startStickPointer(e, null, canvas);
+    }
+
+    function onGo1PointerDown(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      startStickPointer(e, 0, goEl);
+    }
+
+    function onGo2PointerDown(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      startStickPointer(e, 1, go2El);
     }
 
     function onPointerMove(e) {
       for (var idx = 0; idx < 2; idx++) {
         var s = sticks[idx];
         if (!s.active || s.pointerId !== e.pointerId) continue;
-        var rx = e.clientX - s.startX;
-        var ry = e.clientY - s.startY;
-        var dist = Math.hypot(rx, ry);
-        if (dist > 0.001) {
-          var clamped = Math.min(dist, radius) / radius;
-          s.dx = (rx / dist) * clamped;
-          s.dy = (ry / dist) * clamped;
-        } else {
-          s.dx = 0;
-          s.dy = 0;
-        }
+        computeOffset(s, e.clientX, e.clientY);
         updateStickVisual(idx);
         break;
       }
@@ -672,18 +786,47 @@
       endPointer(e, false);
     }
 
+    function onContextMenu(e) {
+      e.preventDefault();
+    }
+
+    function onTouchHint() {
+      isTouchEnv = true;
+      syncStickVisibility();
+    }
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
+    window.addEventListener('blur', clearInputs);
+    window.addEventListener('touchstart', onTouchHint, { passive: true });
     if (canvas) {
-      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointerdown', onCanvasPointerDown);
+      canvas.addEventListener('lostpointercapture', onPointerCancel);
+    }
+    if (hasSticksDOM && goEl) {
+      goEl.addEventListener('pointerdown', onGo1PointerDown);
+      goEl.addEventListener('lostpointercapture', onPointerCancel);
+      goEl.addEventListener('contextmenu', onContextMenu);
+    }
+    if (hasSticksDOM && go2El) {
+      go2El.addEventListener('pointerdown', onGo2PointerDown);
+      go2El.addEventListener('lostpointercapture', onPointerCancel);
+      go2El.addEventListener('contextmenu', onContextMenu);
     }
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
 
+    pauseCbs.push(clearInputs);
+    resumeCbs.push(syncStickVisibility);
+    initCbs.push(syncStickVisibility);
+    finishCbs.push(syncStickVisibility);
+    syncStickVisibility();
+
     return {
+      sync: syncStickVisibility,
       getStick: function (idx) {
+        syncStickVisibility();
         if (!canControl()) return { m: 0, a: 0 };
         var humans = getHumanCount();
         var playerIdx = idx === 1 ? 1 : 0;
@@ -728,9 +871,21 @@
       destroy: function () {
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
-        window.removeEventListener('blur', onBlur);
+        window.removeEventListener('blur', clearInputs);
+        window.removeEventListener('touchstart', onTouchHint);
         if (canvas) {
-          canvas.removeEventListener('pointerdown', onPointerDown);
+          canvas.removeEventListener('pointerdown', onCanvasPointerDown);
+          canvas.removeEventListener('lostpointercapture', onPointerCancel);
+        }
+        if (hasSticksDOM && goEl) {
+          goEl.removeEventListener('pointerdown', onGo1PointerDown);
+          goEl.removeEventListener('lostpointercapture', onPointerCancel);
+          goEl.removeEventListener('contextmenu', onContextMenu);
+        }
+        if (hasSticksDOM && go2El) {
+          go2El.removeEventListener('pointerdown', onGo2PointerDown);
+          go2El.removeEventListener('lostpointercapture', onPointerCancel);
+          go2El.removeEventListener('contextmenu', onContextMenu);
         }
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerUp);

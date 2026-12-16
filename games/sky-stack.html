@@ -15,6 +15,8 @@
 <div id="stage"></div><div id="tags"></div><div id="hud"></div>
 <div id="big"></div><div id="flash"></div><div id="hint" hidden></div>
 <div id="panel"></div>
+<button id="jump1" class="touch-btn touch-btn--right touch-btn--p1" type="button" hidden aria-label="Jump"><span class="tbadge" id="jb1" hidden>P1</span><span>JUMP</span><small>&#x2B06;</small></button>
+<button id="jump2" class="touch-btn touch-btn--right touch-btn--p2" type="button" hidden aria-label="P2 Jump"><span class="tbadge" id="jb2">P2</span><span>JUMP</span><small>&#x2B06;</small></button>
 <button id="fs" type="button" aria-label="Fullscreen" hidden>&#x26F6;</button>
 <button id="mu" type="button" aria-label="Sound">&#x1F50A;</button>
 <div id="rot"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="6" width="26" height="52" rx="5"/><path d="M29 51h6"/></svg><b>Rotate your phone</b><span>Turn your phone sideways to play in landscape mode</span></div>
@@ -34,9 +36,9 @@ const targetWins=()=>window.PartyBridge&&PartyBridge.inHub?1:WINS;
 const STACK_COLS=[0xFF595E,0xFF924C,0xFFCA3A,0x8AC926,0x1982C4,0x6A4C93,0xF72585,0x06D6A0];
 const TINT={Rabbit:0xFF7FAE,Penguin:0x3E5BD6,Duck:0xFFB800};
 
-const stage=$('stage'),hud=$('hud'),tags=$('tags'),big=$('big'),panel=$('panel'),flash=$('flash'),hint=$('hint');
+const stage=$('stage'),hud=$('hud'),tags=$('tags'),big=$('big'),panel=$('panel'),flash=$('flash'),hint=$('hint'),jbBtn1=$('jump1'),jbBtn2=$('jump2'),jbBadge1=$('jb1');
 const isSoftwareGl=VS.detectSoftwareGl(true);
-let loop,ctrl=null;
+let loop,ctrl=null,hasTouch=false,hubPaused=false;
 
 const audio=VS.createAudio({muteBtn:$('mu')});
 const SFX={
@@ -493,8 +495,19 @@ function triggerHumanJump(humanIdx){
   if(f&&!f.ai)triggerJump(f);
 }
 
+function showTouchButtons(){return hasTouch||window.matchMedia('(pointer: coarse)').matches;}
+function syncButtonsVis(){
+  const showBtn=showTouchButtons()&&!hubPaused&&(mode==='count'||mode==='play');
+  jbBtn1.hidden=!showBtn;
+  jbBtn1.classList.toggle('touch-btn--left',humanCount===2);
+  jbBtn1.classList.toggle('touch-btn--right',humanCount!==2);
+  if(jbBadge1)jbBadge1.hidden=humanCount<2;
+  jbBtn2.hidden=!showBtn||humanCount<2;
+}
+
 function onCanvasPointerDown(e){
   audio.wake();
+  if(e.pointerType==='touch'){hasTouch=true;syncButtonsVis();}
   if(mode!=='play')return;
   if(e.button!==undefined&&e.button!==0&&e.pointerType==='mouse')return;
   const idx=humanCount===2&&e.clientX>=innerWidth*0.5?1:0;
@@ -632,6 +645,8 @@ function lockBlockAndCheckSlice(f,blk){
 
 function finishRoundWithWinner(winner){
   mode='over';mt=0;
+  jbBtn1.classList.remove('dn');jbBtn2.classList.remove('dn');
+  syncButtonsVis();
   if(winner){
     winner.y=winner.topY;winner.vy=0;winner.onGround=true;
     winner.score++;winner.win=true;setExpr(winner,'happy');
@@ -656,9 +671,16 @@ function newRound(menu){
     mode='menu';
   }else{
     mode='count';ct=3;shown=0;
-    hint.textContent=humanCount===2?'P1: Space / W / Tap Left · P2: Enter / Up / Tap Right':'Space / Up / Tap Anywhere to Jump';
-    hint.classList.remove('off');hint.hidden=false;
+    if(window.PartyBridge&&PartyBridge.inHub){
+      hint.hidden=true;
+    }else{
+      hint.textContent=humanCount===2
+        ?'Keys: P1 Space/W · P2 Enter/Up  |  Touch: P1 Left btn · P2 Right btn'
+        :'Keys: Space / W / Up / Click  |  Touch: JUMP btn or tap';
+      hint.classList.remove('off');hint.hidden=false;
+    }
   }
+  syncButtonsVis();
 }
 
 function start(){
@@ -992,6 +1014,27 @@ function step(dt,t){
   });
 }
 
+let jp1=null,jp2=null;
+function bindJumpButton(el,idx,getPtr,setPtr){
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault();e.stopPropagation();audio.wake();
+    if(e.pointerType==='touch'){hasTouch=true;syncButtonsVis();}
+    if(getPtr()!==null)return;
+    setPtr(e.pointerId);
+    try{el.setPointerCapture(e.pointerId);}catch(_){}
+    el.classList.add('dn');
+    triggerHumanJump(idx);
+  });
+  function up(e){if(e.pointerId!==getPtr())return;setPtr(null);el.classList.remove('dn');}
+  el.addEventListener('pointerup',up);
+  el.addEventListener('pointercancel',up);
+  el.addEventListener('lostpointercapture',up);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+bindJumpButton(jbBtn1,0,()=>jp1,v=>{jp1=v;});
+bindJumpButton(jbBtn2,1,()=>jp2,v=>{jp2=v;});
+addEventListener('touchstart',()=>{hasTouch=true;syncButtonsVis();},{once:true,passive:true});
+addEventListener('blur',()=>{jp1=null;jp2=null;jbBtn1.classList.remove('dn');jbBtn2.classList.remove('dn');});
 renderer.domElement.addEventListener('pointerdown',onCanvasPointerDown);
 addEventListener('keydown',onExtraKeyDown);
 addEventListener('resize',layout);
@@ -999,6 +1042,7 @@ layout();
 VS.bindFullscreen($('fs'));
 
 ctrl=window.PartyBridge?PartyBridge.createDualControls(renderer.domElement,{
+  sticks:false,
   canControl:()=>mode==='play',
   onWakeAudio:()=>audio.wake(),
   onActionKey:idx=>triggerHumanJump(idx),
@@ -1006,10 +1050,12 @@ ctrl=window.PartyBridge?PartyBridge.createDualControls(renderer.domElement,{
 
 if(window.PartyBridge){
   PartyBridge.onMute(m=>audio.setMuted(m));
+  PartyBridge.onPause(()=>{hubPaused=true;jp1=null;jp2=null;jbBtn1.classList.remove('dn');jbBtn2.classList.remove('dn');syncButtonsVis();});
+  PartyBridge.onResume(()=>{hubPaused=false;syncButtonsVis();});
   PartyBridge.onDeclareWinner(()=>{
     if(mode==='done'||mode==='over')return;
     const ranks=fighters.slice().sort((a,b)=>(b.alive?1:0)-(a.alive?1:0)||b.topY-a.topY||b.floors-a.floors).map(f=>f.hubId);
-    mode='done';PartyBridge.setHumansOut(false);PartyBridge.finish(ranks);
+    mode='done';syncButtonsVis();PartyBridge.setHumansOut(false);PartyBridge.finish(ranks);
   });
 }
 

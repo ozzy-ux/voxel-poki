@@ -548,10 +548,12 @@ class IceSumoGame{
     }).join('');
   }
   syncControlsVis(){
-    if(window.PartyBridge&&PartyBridge.inHub){goEl.hidden=true;return;}
-    const showStick=!this.isPanelOpen();
-    goEl.hidden=!showStick;
-    goEl.classList.toggle('off',this.mode==='end'||this.mode==='over'||!this.fighters[0]?.alive);
+    if(this.ctrl&&this.ctrl.sync)this.ctrl.sync();
+    const go2El=document.getElementById('go2');
+    const p1Dead=this.mode==='end'||this.mode==='over'||!this.fighters[0]?.alive;
+    const p2Dead=this.mode==='end'||this.mode==='over'||!this.fighters[1]?.alive;
+    goEl.classList.toggle('off',Boolean(p1Dead));
+    if(go2El)go2El.classList.toggle('off',Boolean(p2Dead));
   }
   showPanel(title,subtitle,btnText){
     const chips=this.fighters.map(f=>{
@@ -1125,7 +1127,7 @@ const game=new IceSumoGame();
 const cv=game.getCanvas();
 [goEl,cv].forEach(el=>el.addEventListener('contextmenu',e=>e.preventDefault()));
 if(window.PartyBridge){
-  game.setCtrl(PartyBridge.createDualControls(cv,{radius:48,canControl:()=>!game.isPanelOpen(),onWakeAudio:wakeAudio}));
+  game.setCtrl(PartyBridge.createDualControls(cv,{radius:48,canControl:()=>!game.isPanelOpen()&&(game.mode==='count'||game.mode==='play'),onWakeAudio:wakeAudio}));
   PartyBridge.onMute(m=>setMuted(m));
   PartyBridge.onDeclareWinner(()=>game.declareWinnerNow());
   if(PartyBridge.inHub){
