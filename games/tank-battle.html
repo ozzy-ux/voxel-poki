@@ -186,8 +186,12 @@ const M4=new THREE.Matrix4(),M4B=new THREE.Matrix4(),COL=new THREE.Color(),EUL=n
 const barsInst=new THREE.InstancedMesh(bx,new THREE.MeshLambertMaterial({color:0x1B1E19}),72);barsInst.frustumCulled=false;scene.add(barsInst);
 const shGeo=new THREE.CircleGeometry(1.8,10);shGeo.rotateX(-Math.PI/2);
 const shInst=new THREE.InstancedMesh(shGeo,new THREE.MeshBasicMaterial({color:0x3F341D,transparent:true,opacity:.38,depthWrite:false}),4);shInst.frustumCulled=false;scene.add(shInst);
-const guideMat=new THREE.MeshBasicMaterial({color:0xFFFFFF,transparent:true,opacity:.5,depthWrite:false});
-const guideInst=new THREE.InstancedMesh(bx,guideMat,18);guideInst.frustumCulled=false;guideInst.visible=false;scene.add(guideInst);
+const MAX_GUIDE=24,guideBgMat=new THREE.MeshBasicMaterial({color:0x161A12,transparent:true,opacity:.9,depthWrite:false});
+const guideBgInst=new THREE.InstancedMesh(bx,guideBgMat,MAX_GUIDE);guideBgInst.frustumCulled=false;guideBgInst.visible=false;guideBgInst.renderOrder=1;scene.add(guideBgInst);
+const guideMat=new THREE.MeshBasicMaterial({color:0xFFFFFF,transparent:true,opacity:.94,depthWrite:false});
+const guideInst=new THREE.InstancedMesh(bx,guideMat,MAX_GUIDE);
+for(let i=0;i<MAX_GUIDE;i++)guideInst.setColorAt(i,COL.setHex(0xFF331F));if(guideInst.instanceColor)guideInst.instanceColor.needsUpdate=true;
+guideInst.frustumCulled=false;guideInst.visible=false;guideInst.renderOrder=2;scene.add(guideInst);
 const MAX_SHOTS=64,shotGeo=mergedBoxes([[.24,.24,.34,0,0,.86,0xFFF5C0],[.44,.44,.44,0,0,.52,0xFF4D24],[.54,.54,.16,0,0,.24,0x222624],[.5,.5,.54,0,0,-.08,0xFFC83D],[.54,.54,.14,0,0,-.4,0x222624],[.92,.12,.32,0,0,-.46,0xD62828],[.12,.92,.32,0,0,-.46,0xD62828],[.34,.34,.58,0,0,-.74,0xFFE97D],[.2,.2,.64,0,0,-1.16,0xFF7B29]]);
 const shotsInst=new THREE.InstancedMesh(shotGeo,VM,MAX_SHOTS);shotsInst.frustumCulled=false;shotsInst.visible=false;scene.add(shotsInst);
 const MAX_BITS=240,bitsInst=new THREE.InstancedMesh(bx,new THREE.MeshLambertMaterial({color:0xFFFFFF}),MAX_BITS);
@@ -525,12 +529,24 @@ function pose(f,idx,dt,t){const c=f.c,g=f.g,tgt=f.tgt;
   const[px,py]=scr(f.x,5.6,f.z);f.tag.style.transform='translate('+px+'px,'+py+'px) translate(-50%,-100%)';f.tag.style.display=f.alive?'':'none';
   if(f.zz){const on=f.mounted&&f.alive&&f.expr==='sleepy',ph=(t*.6+f.ph)%1;f.zz.visible=on;if(on){f.zz.position.set(4+ph*3,9+ph*7,0);f.zz.scale.setScalar(.4+ph*.5);}}}
 
-function updGuide(){if(mode!=='play'){guideInst.visible=false;return;}
-  let cnt=0;QUAT.identity();SCL.set(.45,.16,.45);
+function guideBlocked(x,z){if(Math.abs(x)>=ARX-.45||Math.abs(z)>=ARZ-.45)return true;for(const o of OB)if(Math.abs(x-o.x)<o.w*.5+.35&&Math.abs(z-o.z)<o.d*.5+.35)return true;return false;}
+function updGuide(){if(mode!=='play'&&mode!=='count'){guideInst.visible=false;guideBgInst.visible=false;return;}
+  let cnt=0;
   for(let hi=0;hi<humanCount;hi++){const p=fighters[hi];if(!p||!p.alive)continue;
-    for(let i=0;i<9;i++){const d=5.2+i*2.4,x=p.x+Math.sin(p.h)*d,z=p.z+Math.cos(p.h)*d;
-      if(Math.abs(x)<ARX&&Math.abs(z)<ARZ){POS.set(x,2.0,z);M4.compose(POS,QUAT,SCL);guideInst.setMatrixAt(cnt++,M4);}}}
-  guideInst.visible=cnt>0;guideInst.count=cnt;guideInst.instanceMatrix.needsUpdate=true;guideMat.opacity=.35+.2*Math.sin(clock*8);}
+    const ux=Math.sin(p.h),uz=Math.cos(p.h),colHex=humanCount===2&&hi===0?0x2589FF:0xFF331F;
+    COL.setHex(colHex);EUL.set(0,p.h,0);QUAT.setFromEuler(EUL);
+    let maxD=26.5,hit=false;
+    for(let d=4.6;d<=26.5;d+=.75){if(guideBlocked(p.x+ux*d,p.z+uz*d)){maxD=d;hit=true;break;}}
+    for(let i=0;i<11&&cnt<MAX_GUIDE-1;i++){const d=5.3+i*2.05;if(d>maxD-.85)break;
+      const x=p.x+ux*d,z=p.z+uz*d;
+      POS.set(x,1.94,z);SCL.set(.74,.12,1.48);M4.compose(POS,QUAT,SCL);guideBgInst.setMatrixAt(cnt,M4);
+      POS.set(x,2.02,z);SCL.set(.40,.18,1.20);M4.compose(POS,QUAT,SCL);guideInst.setMatrixAt(cnt,M4);guideInst.setColorAt(cnt,COL);cnt++;}
+    if(hit&&cnt<MAX_GUIDE){const dm=Math.max(4.6,maxD-.25),x=p.x+ux*dm,z=p.z+uz*dm;
+      POS.set(x,1.94,z);SCL.set(1.06,.12,1.06);M4.compose(POS,QUAT,SCL);guideBgInst.setMatrixAt(cnt,M4);
+      POS.set(x,2.02,z);SCL.set(.68,.20,.68);M4.compose(POS,QUAT,SCL);guideInst.setMatrixAt(cnt,M4);guideInst.setColorAt(cnt,COL);cnt++;}}
+  guideBgInst.visible=cnt>0;guideInst.visible=cnt>0;
+  if(cnt>0){guideBgInst.count=cnt;guideInst.count=cnt;guideBgInst.instanceMatrix.needsUpdate=true;guideInst.instanceMatrix.needsUpdate=true;if(guideInst.instanceColor)guideInst.instanceColor.needsUpdate=true;}
+  guideMat.opacity=.88+.1*Math.sin(clock*8);}
 
 function showPanel(h,p,btn){panel.innerHTML='<h1>'+h+'</h1><p>'+p+'</p><div class="who">'+fighters.map(f=>'<span class="chip'+(f.k?'':' me')+'"><i class="dot" style="background:'+f.hex+'"></i>'+f.name+(f.k?'':' (you)')+'</span>').join('')+'</div><div class="row"><button id="play">'+btn+'</button><button id="shuf" class="ghost">Shuffle fighters</button></div>';
   panel.hidden=false;$('play').onclick=start;$('shuf').onclick=()=>{pick4();intro();};}
