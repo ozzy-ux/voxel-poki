@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Voxel Party</title>
+    <meta name="description" content="Responsive casual voxel game lobby with landscape mobile support, Quick Game, and Tournament modes." />
+    <meta property="og:title" content="Voxel Party" />
+    <meta property="og:description" content="Responsive casual voxel game lobby with landscape mobile support, Quick Game, and Tournament modes." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./fonts/fonts.css" />
+    <script>
+      (function () {
+        var host = (window.location && window.location.hostname) || "";
+        if (!/(^|\.)run\.app$/i.test(host)) return;
+        window.__pokiPreviewHost = true;
+        var origError = console.error;
+        console.error = function () {
+          for (var i = 0; i < arguments.length; i++) {
+            if (typeof arguments[i] === "string" && arguments[i].indexOf("Possible Unauthorized Game Hosting Detected") !== -1) {
+              return;
+            }
+          }
+          return origError.apply(console, arguments);
+        };
+      })();
+    </script>
+    <script id="poki-sdk-v2" src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" async onerror="window.__pokiSdkError=true"></script>
+    <script>
+      window.voxelPartyPoki = new Promise(function (resolve) {
+        var settled = false;
+        var timer = setTimeout(function () { finish(false); }, 4000);
+        function finish(available) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ available: Boolean(available) });
+        }
+        function initSdk() {
+          var sdk = window.PokiSDK;
+          if (!sdk || typeof sdk.init !== "function") { finish(false); return; }
+          Promise.resolve(sdk.init()).then(function () {
+            finish(true);
+          }).catch(function () { finish(false); });
+        }
+        if (window.__pokiPreviewHost) { finish(false); return; }
+        if (window.PokiSDK) { initSdk(); return; }
+        if (window.__pokiSdkError) { finish(false); return; }
+        var el = document.getElementById("poki-sdk-v2");
+        if (!el) { finish(false); return; }
+        el.addEventListener("load", initSdk, { once: true });
+        el.addEventListener("error", function () { finish(false); }, { once: true });
+      });
+    </script>
+    <script type="module" crossorigin src="./assets/index-D0mxDioC.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DV0OHbjL.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+
