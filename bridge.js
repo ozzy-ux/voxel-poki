@@ -238,6 +238,7 @@
   var finishCbs = [];
   var declareWinnerCbs = [];
   var disposeCbs = [];
+  var stickSyncCbs = [];
   var lastHumansOut = null;
   var finishedSent = false;
 
@@ -341,6 +342,13 @@
           initCbs[i](initCfg);
         } catch (err) {
           console.error('[PartyBridge] onInit callback error:', err);
+        }
+      }
+      for (var s = 0; s < stickSyncCbs.length; s++) {
+        try {
+          stickSyncCbs[s]();
+        } catch (err) {
+          // Ignore sync errors
         }
       }
     } else if (data.type === 'party:mute') {
@@ -563,10 +571,11 @@
       go2El.setAttribute('aria-label', 'Player 2 Joystick');
     }
 
-    var isTouchEnv = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     var lastVis0 = null;
     var lastVis1 = null;
     var lastHumans = null;
+    var destroyed = false;
+    var syncRafId = 0;
 
     function getHumanCount() {
       return initCfg && initCfg.humanCount === 2 ? 2 : 1;
@@ -575,7 +584,7 @@
     function syncStickVisibility() {
       if (!hasSticksDOM) return;
       var humans = getHumanCount();
-      var showAny = Boolean(isTouchEnv && pauseCount === 0 && !disposed && canControl());
+      var showAny = Boolean(pauseCount === 0 && !disposed && canControl());
       var vis0 = showAny;
       var vis1 = showAny && humans === 2;
 
@@ -687,9 +696,6 @@
 
     function startStickPointer(e, forcedIdx, captureTarget) {
       if (onWakeAudio) onWakeAudio();
-      if (e.pointerType === 'touch') {
-        isTouchEnv = true;
-      }
       try {
         window.focus();
       } catch (err) {
@@ -791,7 +797,6 @@
     }
 
     function onTouchHint() {
-      isTouchEnv = true;
       syncStickVisibility();
     }
 
@@ -821,7 +826,17 @@
     resumeCbs.push(syncStickVisibility);
     initCbs.push(syncStickVisibility);
     finishCbs.push(syncStickVisibility);
+    stickSyncCbs.push(syncStickVisibility);
     syncStickVisibility();
+
+    function scheduleVisibilitySync() {
+      if (destroyed || disposed) return;
+      syncStickVisibility();
+      syncRafId = window.requestAnimationFrame(scheduleVisibilitySync);
+    }
+    if (hasSticksDOM) {
+      syncRafId = window.requestAnimationFrame(scheduleVisibilitySync);
+    }
 
     return {
       sync: syncStickVisibility,
@@ -869,6 +884,11 @@
         return { m: mag, a: Math.atan2(dx, dy) };
       },
       destroy: function () {
+        destroyed = true;
+        if (syncRafId && window.cancelAnimationFrame) {
+          window.cancelAnimationFrame(syncRafId);
+          syncRafId = 0;
+        }
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         window.removeEventListener('blur', clearInputs);

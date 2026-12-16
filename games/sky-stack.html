@@ -495,7 +495,7 @@ function triggerHumanJump(humanIdx){
   if(f&&!f.ai)triggerJump(f);
 }
 
-function showTouchButtons(){return hasTouch||window.matchMedia('(pointer: coarse)').matches;}
+function showTouchButtons(){return true;}
 function syncButtonsVis(){
   const showBtn=showTouchButtons()&&!hubPaused&&(mode==='count'||mode==='play');
   jbBtn1.hidden=!showBtn;

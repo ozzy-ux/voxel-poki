@@ -253,7 +253,7 @@ function pick4(cfg){if(cfg)hubCfg=cfg;fighters.forEach(f=>{scene.remove(f.tk);if
   fighters.forEach((f,i)=>{const p=$('p'+i);f.pe=p;f.pp=[...p.querySelectorAll('.pip')];f.ap=[...p.querySelectorAll('.am')];f.ag=p.querySelector('.ammo');f.kb=p.querySelector('b');});
   newRound(true);}
 let fbS='',fbS2='';
-function showTouchButtons(){return hasTouch||window.matchMedia('(pointer: coarse)').matches;}
+function showTouchButtons(){return true;}
 function updHud(){fighters.forEach(f=>{f.pp.forEach((e,j)=>e.classList.toggle('on',j<f.hp));f.ap.forEach((e,j)=>e.classList.toggle('on',j<f.ammo));f.tap.forEach((e,j)=>e.classList.toggle('on',j<f.ammo));if(f.ag)f.ag.classList.toggle('rel',f.ammo<MAX_AMMO);f.pe.classList.toggle('out',!f.alive);f.kb.textContent='\u2605'+f.kills;});
   const on=mode==='count'||mode==='play'||mode==='over';timer.hidden=!on;if(on){const t=Math.max(0,Math.ceil(tl));timer.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');timer.classList.toggle('low',tl<=10&&mode==='play');}
   const showBtn=showTouchButtons()&&!hubPaused&&(mode==='count'||mode==='play');
