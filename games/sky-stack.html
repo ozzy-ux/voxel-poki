@@ -38,7 +38,7 @@ const TINT={Rabbit:0xFF7FAE,Penguin:0x3E5BD6,Duck:0xFFB800};
 
 const stage=$('stage'),hud=$('hud'),tags=$('tags'),big=$('big'),panel=$('panel'),flash=$('flash'),hint=$('hint'),jbBtn1=$('jump1'),jbBtn2=$('jump2'),jbBadge1=$('jb1');
 const isSoftwareGl=VS.detectSoftwareGl(true);
-let loop,ctrl=null,hasTouch=false,hubPaused=false;
+let loop,ctrl=null,hasTouch=false,hubPaused=false,jp1=null,jp2=null;
 
 const audio=VS.createAudio({muteBtn:$('mu')});
 const SFX={
@@ -64,7 +64,6 @@ const renderer=VS.createRenderer(THREE,{
     if(hintFadeTimer)clearTimeout(hintFadeTimer);
     removeEventListener('resize',layout);
     removeEventListener('keydown',onExtraKeyDown);
-    renderer.domElement.removeEventListener('pointerdown',onCanvasPointerDown);
   }
 });
 
@@ -503,15 +502,8 @@ function syncButtonsVis(){
   jbBtn1.classList.toggle('touch-btn--right',humanCount!==2);
   if(jbBadge1)jbBadge1.hidden=humanCount<2;
   jbBtn2.hidden=!showBtn||humanCount<2;
-}
-
-function onCanvasPointerDown(e){
-  audio.wake();
-  if(e.pointerType==='touch'){hasTouch=true;syncButtonsVis();}
-  if(mode!=='play')return;
-  if(e.button!==undefined&&e.button!==0&&e.pointerType==='mouse')return;
-  const idx=humanCount===2&&e.clientX>=innerWidth*0.5?1:0;
-  triggerHumanJump(idx);
+  if(!showBtn){jp1=null;jbBtn1.classList.remove('dn');}
+  if(!showBtn||humanCount<2){jp2=null;jbBtn2.classList.remove('dn');}
 }
 
 function onExtraKeyDown(e){
@@ -676,7 +668,7 @@ function newRound(menu){
     }else{
       hint.textContent=humanCount===2
         ?'Keys: P1 Space/W · P2 Enter/Up  |  Touch: P1 Left btn · P2 Right btn'
-        :'Keys: Space / W / Up / Click  |  Touch: JUMP btn or tap';
+        :'Keys: Space / W / Up  |  Touch / Click: JUMP btn';
       hint.classList.remove('off');hint.hidden=false;
     }
   }
@@ -1014,11 +1006,11 @@ function step(dt,t){
   });
 }
 
-let jp1=null,jp2=null;
 function bindJumpButton(el,idx,getPtr,setPtr){
   el.addEventListener('pointerdown',e=>{
     e.preventDefault();e.stopPropagation();audio.wake();
     if(e.pointerType==='touch'){hasTouch=true;syncButtonsVis();}
+    if(e.button!==undefined&&e.button!==0&&e.pointerType==='mouse')return;
     if(getPtr()!==null)return;
     setPtr(e.pointerId);
     try{el.setPointerCapture(e.pointerId);}catch(_){}
@@ -1035,7 +1027,6 @@ bindJumpButton(jbBtn1,0,()=>jp1,v=>{jp1=v;});
 bindJumpButton(jbBtn2,1,()=>jp2,v=>{jp2=v;});
 addEventListener('touchstart',()=>{hasTouch=true;syncButtonsVis();},{once:true,passive:true});
 addEventListener('blur',()=>{jp1=null;jp2=null;jbBtn1.classList.remove('dn');jbBtn2.classList.remove('dn');});
-renderer.domElement.addEventListener('pointerdown',onCanvasPointerDown);
 addEventListener('keydown',onExtraKeyDown);
 addEventListener('resize',layout);
 layout();

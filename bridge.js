@@ -742,10 +742,6 @@
       updateStickVisual(idx);
     }
 
-    function onCanvasPointerDown(e) {
-      startStickPointer(e, null, canvas);
-    }
-
     function onGo1PointerDown(e) {
       e.preventDefault();
       e.stopPropagation();
@@ -804,10 +800,6 @@
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearInputs);
     window.addEventListener('touchstart', onTouchHint, { passive: true });
-    if (canvas) {
-      canvas.addEventListener('pointerdown', onCanvasPointerDown);
-      canvas.addEventListener('lostpointercapture', onPointerCancel);
-    }
     if (hasSticksDOM && goEl) {
       goEl.addEventListener('pointerdown', onGo1PointerDown);
       goEl.addEventListener('lostpointercapture', onPointerCancel);
@@ -893,10 +885,6 @@
         window.removeEventListener('keyup', onKeyUp);
         window.removeEventListener('blur', clearInputs);
         window.removeEventListener('touchstart', onTouchHint);
-        if (canvas) {
-          canvas.removeEventListener('pointerdown', onCanvasPointerDown);
-          canvas.removeEventListener('lostpointercapture', onPointerCancel);
-        }
         if (hasSticksDOM && goEl) {
           goEl.removeEventListener('pointerdown', onGo1PointerDown);
           goEl.removeEventListener('lostpointercapture', onPointerCancel);

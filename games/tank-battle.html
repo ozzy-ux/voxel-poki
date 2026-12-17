@@ -608,7 +608,7 @@ function showPanel(h,p,btn){panel.innerHTML='<h1>'+h+'</h1><p>'+p+'</p><div clas
   panel.hidden=false;$('play').onclick=start;$('shuf').onclick=()=>{pick4();intro();};}
 function intro(){showPanel('Tank Battle','Your tank spins automatically! Tap Space / Click (P2: Enter) to shoot & flip spin, or hold to drive forward. Shells ricochet twice!','Play');}
 function start(){if(mode!=='menu')return;panel.hidden=true;newRound(false);}
-function finish(){if(window.PartyBridge)PartyBridge.setHumansOut(false);mode='over';mt=0;fighters.forEach(f=>{f.btn=false;f.fireHeld=false;f.moving=false;});fb.classList.remove('dn');fb2.classList.remove('dn');
+function finish(){if(window.PartyBridge)PartyBridge.setHumansOut(false);mode='over';mt=0;fp=null;fp2=null;fighters.forEach(f=>{f.btn=false;f.fireHeld=false;f.moving=false;});fb.classList.remove('dn');fb2.classList.remove('dn');
   const al=fighters.filter(f=>f.alive);let ws=[];
   if(al.length===1)ws=al;else if(al.length>1){const mh=Math.max(...al.map(f=>f.hp));let c=al.filter(f=>f.hp===mh);const mk2=Math.max(...c.map(f=>f.kills));c=c.filter(f=>f.kills===mk2);ws=c.length===1?c:[];}
   ws.forEach(f=>f.win=true);lastWs=ws;SFX.win();showBig(ws.length===1?ws[0].name+' wins!':'Draw!');}
@@ -653,35 +653,17 @@ const SFX={tick:()=>tone(660,660,.12,'square',.07),go:()=>{tone(880,880,.35,'squ
   boom:()=>{noise(.7,900,60,.4);tone(120,30,.6,'sawtooth',.25);},pop:()=>noise(.15,1200,300,.1),eng:()=>tone(60,48,.12,'sawtooth',.035),
   win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,f,.2,'square',.08,i*.11))};
 
-let fp=null,fp2=null;const cvPointers=new Map();
+let fp=null,fp2=null;
 function rightFighter(){return humanCount===2?fighters[1]:fighters[0];}
 addEventListener('touchstart',()=>{hasTouch=true;},{once:true,passive:true});
-renderer.domElement.addEventListener('pointerdown',e=>{
-  ac();if(e.pointerType==='touch')hasTouch=true;
-  if(e.button!==undefined&&e.button!==0&&e.pointerType==='mouse')return;
-  if(mode!=='play')return;
-  const idx=humanCount===2&&e.clientX>=innerWidth*.5?1:0;
-  const f=fighters[idx];if(!f||f.ai)return;
-  cvPointers.set(e.pointerId,idx);
-  try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}
-  press(f);
-});
-function cvUp(e){
-  const idx=cvPointers.get(e.pointerId);if(idx===undefined)return;
-  cvPointers.delete(e.pointerId);
-  release(fighters[idx]);
-}
-renderer.domElement.addEventListener('pointerup',cvUp);
-renderer.domElement.addEventListener('pointercancel',cvUp);
-renderer.domElement.addEventListener('lostpointercapture',cvUp);
-fb.addEventListener('pointerdown',e=>{e.preventDefault();ac();if(e.pointerType==='touch')hasTouch=true;if(fp!==null)return;fp=e.pointerId;try{fb.setPointerCapture(e.pointerId);}catch(_){}fb.classList.add('dn');press(rightFighter());});
+fb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();ac();if(e.pointerType==='touch')hasTouch=true;if(e.button!==undefined&&e.button!==0&&e.pointerType==='mouse')return;if(fp!==null)return;fp=e.pointerId;try{fb.setPointerCapture(e.pointerId);}catch(_){}fb.classList.add('dn');press(rightFighter());});
 function fup(e){if(e.pointerId!==fp)return;fp=null;fb.classList.remove('dn');release(rightFighter());}
 fb.addEventListener('pointerup',fup);fb.addEventListener('pointercancel',fup);fb.addEventListener('lostpointercapture',fup);
-fb2.addEventListener('pointerdown',e=>{e.preventDefault();ac();if(e.pointerType==='touch')hasTouch=true;if(fp2!==null||humanCount<2)return;fp2=e.pointerId;try{fb2.setPointerCapture(e.pointerId);}catch(_){}fb2.classList.add('dn');press(fighters[0]);});
+fb2.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();ac();if(e.pointerType==='touch')hasTouch=true;if(e.button!==undefined&&e.button!==0&&e.pointerType==='mouse')return;if(fp2!==null||humanCount<2)return;fp2=e.pointerId;try{fb2.setPointerCapture(e.pointerId);}catch(_){}fb2.classList.add('dn');press(fighters[0]);});
 function fup2(e){if(e.pointerId!==fp2)return;fp2=null;fb2.classList.remove('dn');release(fighters[0]);}
 fb2.addEventListener('pointerup',fup2);fb2.addEventListener('pointercancel',fup2);fb2.addEventListener('lostpointercapture',fup2);
 [fb,fb2,renderer.domElement].forEach(el=>el.addEventListener('contextmenu',e=>e.preventDefault()));
-addEventListener('blur',()=>{fp=null;fp2=null;cvPointers.clear();fb.classList.remove('dn');fb2.classList.remove('dn');fighters.forEach(f=>{f.fireHeld=false;f.fireBtn=false;release(f);});});
+addEventListener('blur',()=>{fp=null;fp2=null;fb.classList.remove('dn');fb2.classList.remove('dn');fighters.forEach(f=>{f.fireHeld=false;f.fireBtn=false;release(f);});});
 function isP1Key(code){return humanCount===1?(code==='Space'||code==='Enter'||code==='KeyW'||code==='ArrowUp'):(code==='Space'||code==='KeyW');}
 function isP2Key(code){return humanCount===2&&(code==='Enter'||code==='ShiftRight'||code==='ArrowUp');}
 addEventListener('keydown',e=>{ac();
@@ -700,7 +682,7 @@ layout();
 if(window.PartyBridge){
   PartyBridge.onMute(m=>audio.setMuted(m));
   PartyBridge.onDeclareWinner(declareWinnerNow);
-  PartyBridge.onPause(()=>{hubPaused=true;fp=null;fp2=null;cvPointers.clear();fb.classList.remove('dn');fb2.classList.remove('dn');fighters.forEach(f=>release(f));updHud();});
+  PartyBridge.onPause(()=>{hubPaused=true;fp=null;fp2=null;fb.classList.remove('dn');fb2.classList.remove('dn');fighters.forEach(f=>release(f));updHud();});
   PartyBridge.onResume(()=>{hubPaused=false;updHud();});
 }
 if(window.PartyBridge&&PartyBridge.inHub){
