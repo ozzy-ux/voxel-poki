@@ -340,7 +340,7 @@ function pose(f,idx,dt,t){const c=f.anim,g=f.g,tgt=f.tgt;
 
 function showPanel(h,p,btn){panel.innerHTML='<h1>'+h+'</h1><p>'+p+'</p><div class="who">'+fighters.map(f=>'<span class="chip'+(f.k?'':' me')+'"><i class="dot" style="background:'+f.hex+'"></i>'+f.name+(f.k?'':' (you)')+'</span>').join('')+'</div><div class="row"><button id="play">'+btn+'</button><button id="shuf" class="ghost">Shuffle runners</button></div>';
   panel.hidden=false;$('play').onclick=start;$('shuf').onclick=()=>{pick4();intro();};}
-function intro(){showPanel('Road Rush','Touch and drag anywhere (or use arrow keys / WASD) to dash across the roads. Dodge the traffic and keep up with the leader — the camera follows whoever is in first place. Hit by a car or left behind out of frame? You’re out. Last runner standing wins; first to 3 rounds takes the crown!','Play');}
+function intro(){showPanel('Road Rush','Drag the joystick (or use arrow keys / WASD) to dash across the roads. Dodge the traffic and keep up with the leader — the camera follows whoever is in first place. Hit by a car or left behind out of frame? You’re out. Last runner standing wins; first to 3 rounds takes the crown!','Play');}
 function start(){if(mode!=='menu')return;panel.hidden=true;fighters.forEach(f=>f.score=0);newRound(false);}
 function declareWinnerNow(){
   if(mode!=='play'&&mode!=='over')return;

@@ -1088,7 +1088,7 @@ function showPanel(h,p,btn){
   panel.innerHTML=`<h1>${h}</h1><p>${p}</p><div class="who">${fighters.map(f=>`<span class="chip${f.k?'':' me'}"><i class="dot" style="background:${f.hex}"></i>${f.name}${f.k?'':' (you)'}</span>`).join('')}</div><div class="row"><button id="play">${btn}</button><button id="shuf" class="ghost">Shuffle thieves</button></div>`;
   panel.hidden=false; $('play').onclick=start; $('shuf').onclick=()=>{pick4();intro();};
 }
-function intro(){showPanel('Night Museum Heist','Drag anywhere (or arrows / WASD) to steal gems! When the Golden Sphinx flashes yellow, FREEZE — or hide in the shadow behind an exhibit. Watch out: the marble sides are slippery, glass cases shatter if slammed, and shoving rivals into the red laser steals their gems!','Start Heist');}
+function intro(){showPanel('Night Museum Heist','Drag the joystick (or arrows / WASD) to steal gems! When the Golden Sphinx flashes yellow, FREEZE — or hide in the shadow behind an exhibit. Watch out: the marble sides are slippery, glass cases shatter if slammed, and shoving rivals into the red laser steals their gems!','Start Heist');}
 function start(){if(mode!=='menu')return;panel.hidden=true;newRound(false);}
 
 /* ---------- Main Loop ---------- */

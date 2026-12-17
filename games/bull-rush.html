@@ -644,7 +644,7 @@ function pose(f,dt,t){
 /* flow */
 function showPanel(h,p,btn){panel.innerHTML=`<h1>${h}</h1><p>${p}</p><div class="who">${fighters.map(f=>`<span class="chip${f.k?'':' me'}"><i class="dot" style="background:${f.hex}"></i>${f.name}${f.k?'':' (you)'}</span>`).join('')}</div><div class="row"><button id="play">${btn}</button><button id="shuf" class="ghost">Shuffle runners</button></div>`;
  panel.hidden=false;$('play').onclick=start;$('shuf').onclick=()=>{pick4();intro();};}
-function intro(){showPanel('Bull Rush','Touch and drag anywhere (or arrow keys / WASD) to run. Fast little calves, cows and giant bulls lock onto a spot and charge — watch the red line and sidestep! They smash fences and pillars, and anyone knocked off the arena is out. More cows keep dropping in. Last runner standing wins; first to 3 rounds takes the crown!','Play');}
+function intro(){showPanel('Bull Rush','Drag the joystick (or arrow keys / WASD) to run. Fast little calves, cows and giant bulls lock onto a spot and charge — watch the red line and sidestep! They smash fences and pillars, and anyone knocked off the arena is out. More cows keep dropping in. Last runner standing wins; first to 3 rounds takes the crown!','Play');}
 function start(){if(mode!=='menu')return;panel.hidden=true;fighters.forEach(f=>f.score=0);round=1;newRound(false);}
 
 function declareWinnerNow(){
